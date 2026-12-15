@@ -126,8 +126,13 @@ function injectInstructions(response, instructions) {
         result["instructions"] = instructions;
     }
 }
-export async function runProxy({ url, apiKey, instructions, projectUuid, agents }, { input, output, log }) {
+export async function runProxy(config, { input, output, log }) {
     const lines = createInterface({ input, crlfDelay: Infinity });
+    const resolveBinding = typeof config === "function" ? config : () => ({
+        ...config,
+        projectUuid: resolveProjectUuid(process.env) ?? config.projectUuid,
+        agents: resolveAgents(process.cwd(), process.env) ?? config.agents,
+    });
     for await (const line of lines) {
         const trimmed = line.trim();
         if (!trimmed)
@@ -142,20 +147,13 @@ export async function runProxy({ url, apiKey, instructions, projectUuid, agents 
         }
         let response;
         try {
-            // Both are read per request, not once at startup. The server outlives
-            // the commands that change them: `init` and `set-agent` are run in a
-            // terminal beside a session that is already open, and a binding that
-            // only took effect after restarting the assistant looked like the
-            // commands had done nothing.
-            const boundTo = resolveProjectUuid(process.env) ?? projectUuid;
-            response = await postRpc(withAgentSelection(request, resolveAgents(process.cwd(), process.env) ?? agents), {
-                url,
-                apiKey,
-                projectUuid: boundTo,
-                timeoutMs: REQUEST_TIMEOUT_MS,
-            });
-            if (!boundTo) {
+            const { url, apiKey, projectUuid, agents, instructions } = resolveBinding();
+            response = await postRpc(withAgentSelection(request, agents), { url, apiKey, projectUuid, timeoutMs: REQUEST_TIMEOUT_MS });
+            if (!projectUuid) {
                 explainMissingBinding(response, markerSearchPath(process.env, process.cwd()));
+            }
+            if (request.method === "initialize" && instructions) {
+                injectInstructions(response, instructions);
             }
         }
         catch (error) {
@@ -165,9 +163,6 @@ export async function runProxy({ url, apiKey, instructions, projectUuid, agents 
                 output.write(`${errorResponse(request.id, -32603, message)}\n`);
             }
             continue;
-        }
-        if (request.method === "initialize" && instructions) {
-            injectInstructions(response, instructions);
         }
         if (!isNotification(request) && response) {
             output.write(`${JSON.stringify(response)}\n`);

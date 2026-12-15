@@ -27,6 +27,8 @@ import { installStatusLine } from "../install/statusline.ts";
 import { installSkills } from "../install/skills.ts";
 import { codex } from "../adapters/codex.ts";
 import { cursor } from "../adapters/cursor.ts";
+import { opencode } from "../adapters/opencode.ts";
+import { readProjectMarker } from "../project-marker.ts";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -311,13 +313,14 @@ await runCommand(async () => {
       home: homedir(),
       cwd: process.cwd(),
       mcpUrl,
+      environment,
       apiKey: created.rawKey,
     };
-    const local = [cursor, codex].filter((adapter) => adapter.detect(context));
+    const local = [cursor, codex, opencode].filter((adapter) => adapter.detect(context));
 
     if (local.length) {
       for (const adapter of local) {
-        const result = adapter.install(context);
+        const result = adapter.install(adapter === opencode ? { ...context, projectUuid } : context);
         process.stdout.write(
           `  ${theme.ok("✓")} ${theme.bold(adapter.label)} ${theme.dim(result.path)}\n`
         );
@@ -327,10 +330,20 @@ await runCommand(async () => {
       process.stdout.write(`  ${theme.ok("✓")} ${theme.dim("Skills written")}\n`);
     }
 
-    process.stdout.write(
-      `\n  ${theme.dim("Optional:")} ${theme.accent("npx @jitera/connect init")} ` +
-        `${theme.dim("writes committable AGENTS.md instructions at a repo root")}\n`
-    );
+    if (local.includes(opencode)) {
+      const project = readProjectMarker(context.cwd)?.project?.trim();
+      process.stdout.write(
+        "\n  OpenCode plugin and skills installed. Your chat provider is unchanged.\n" +
+          (project
+            ? "  Restart OpenCode to load Jitera tools and project context.\n"
+            : "  Run npx @jitera/connect init in your repo, then restart OpenCode for tools and project context.\n")
+      );
+    } else {
+      process.stdout.write(
+        `\n  ${theme.dim("Optional:")} ${theme.accent("npx @jitera/connect init")} ` +
+          `${theme.dim("writes committable AGENTS.md instructions at a repo root")}\n`
+      );
+    }
   }
 
   if (args.json) {

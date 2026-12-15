@@ -1,6 +1,6 @@
 # jitera connect
 
-connects claude code, cursor, and codex to a jitera project: documentation,
+connects claude code, cursor, codex, and opencode to a jitera project: documentation,
 source, and shared project memory over mcp.
 
 ## install
@@ -30,6 +30,18 @@ and it is configured in place.
 
 `login --install` configures codex too when it is installed, so there is
 nothing to add by hand.
+
+## opencode
+
+`login --install` installs the plugin and skills when it finds opencode.
+run `npx @jitera/connect init` in each unbound repo, then restart opencode.
+the plugin enables jitera mcp tools only in bound repos. it sends up to 2,000
+characters of the first prompt to jitera to find relevant project context
+and shares that context with your configured chat provider.
+
+your model and provider stay as configured. using jitera as the model
+provider also sends chat requests to jitera. a provider key alone doesn't
+connect project memory or tools.
 
 ## cursor
 

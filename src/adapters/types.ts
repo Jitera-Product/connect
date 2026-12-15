@@ -7,6 +7,7 @@ export interface AdapterContext {
   readonly home: string;
   readonly cwd: string;
   readonly mcpUrl?: string;
+  readonly environment?: string | undefined;
   readonly apiKey?: string;
   readonly projectUuid?: string | undefined;
   readonly dryRun?: boolean;

@@ -14,6 +14,7 @@ import { installSkills } from "../install/skills.js";
 import { DEFAULT_BRAND } from "../install/render.js";
 import { codex } from "../adapters/codex.js";
 import { cursor } from "../adapters/cursor.js";
+import { opencode } from "../adapters/opencode.js";
 import { endWith, runCommand } from "../exit.js";
 const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const USAGE = [
@@ -158,9 +159,10 @@ await runCommand(async () => {
             home: homedir(),
             cwd: process.cwd(),
             mcpUrl,
+            environment,
             apiKey: created.rawKey,
         };
-        const local = [cursor, codex].filter((adapter) => adapter.detect(context));
+        const local = [cursor, codex, opencode].filter((adapter) => adapter.detect(context));
         for (const adapter of local) {
             const result = adapter.install(context);
             if (!args.json) {
