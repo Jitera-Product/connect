@@ -16,7 +16,7 @@ export declare function resolveProjectUuid(env: NodeJS.ProcessEnv, cwd?: string)
 export declare function resolveAgents(cwd: string, env?: NodeJS.ProcessEnv): readonly string[] | undefined;
 export declare function withAgentSelection(request: JsonRpcRequest, agents: readonly string[] | undefined): JsonRpcRequest;
 export declare function explainMissingBinding(response: unknown, searched: readonly string[]): void;
-export declare function runProxy({ url, apiKey, instructions, projectUuid, agents }: ProxyConfig, { input, output, log }: ProxyStreams): Promise<void>;
+export declare function runProxy(config: ProxyConfig | (() => ProxyConfig), { input, output, log }: ProxyStreams): Promise<void>;
 export interface ProxyEnvironment extends ProxyConfig {
     readonly brand: string;
 }

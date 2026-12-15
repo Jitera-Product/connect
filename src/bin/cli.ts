@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { codex } from "../adapters/codex.ts";
 import { cursor } from "../adapters/cursor.ts";
+import { opencode } from "../adapters/opencode.ts";
 import type { Adapter, AdapterContext, Scope } from "../adapters/types.ts";
 import { MalformedConfigError } from "../mcp-config.ts";
 import { DEFAULT_BRAND } from "../install/render.ts";
@@ -123,17 +124,19 @@ async function main(): Promise<number> {
     home: homedir(),
     cwd: process.cwd(),
     mcpUrl,
+    environment: args.environment,
     // A committed .jitera.json pins these configs to the repo's project, which is
     // what makes a user-level key work without per-project setup.
     projectUuid: readProjectMarker(process.cwd())?.project,
     dryRun: args.dryRun,
   };
 
-  const detected = ADAPTERS.filter((adapter) => adapter.detect(context));
+  const adapters = args.scope === "user" ? [...ADAPTERS, opencode] : ADAPTERS;
+  const detected = adapters.filter((adapter) => adapter.detect(context));
 
   if (detected.length === 0) {
     process.stderr.write(
-      `error: no supported assistant detected. Looked for: ${ADAPTERS.map((a) => a.label).join(", ")}.\n` +
+      `error: no supported assistant detected. Looked for: ${adapters.map((a) => a.label).join(", ")}.\n` +
         `Claude Code and Codex install through their own plugin marketplaces, see the readme.\n`
     );
     return 1;

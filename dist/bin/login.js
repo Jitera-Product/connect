@@ -12,6 +12,8 @@ import { installStatusLine } from "../install/statusline.js";
 import { installSkills } from "../install/skills.js";
 import { codex } from "../adapters/codex.js";
 import { cursor } from "../adapters/cursor.js";
+import { opencode } from "../adapters/opencode.js";
+import { readProjectMarker } from "../project-marker.js";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -262,20 +264,30 @@ await runCommand(async () => {
             home: homedir(),
             cwd: process.cwd(),
             mcpUrl,
+            environment,
             apiKey: created.rawKey,
         };
-        const local = [cursor, codex].filter((adapter) => adapter.detect(context));
+        const local = [cursor, codex, opencode].filter((adapter) => adapter.detect(context));
         if (local.length) {
             for (const adapter of local) {
-                const result = adapter.install(context);
+                const result = adapter.install(adapter === opencode ? { ...context, projectUuid } : context);
                 process.stdout.write(`  ${theme.ok("✓")} ${theme.bold(adapter.label)} ${theme.dim(result.path)}\n`);
             }
             const targetDirs = [...new Set(local.flatMap((adapter) => adapter.skillsDirs(context)))];
             installSkills({ packageRoot, targetDirs, values });
             process.stdout.write(`  ${theme.ok("✓")} ${theme.dim("Skills written")}\n`);
         }
-        process.stdout.write(`\n  ${theme.dim("Optional:")} ${theme.accent("npx @jitera/connect init")} ` +
-            `${theme.dim("writes committable AGENTS.md instructions at a repo root")}\n`);
+        if (local.includes(opencode)) {
+            const project = readProjectMarker(context.cwd)?.project?.trim();
+            process.stdout.write("\n  OpenCode plugin and skills installed. Your chat provider is unchanged.\n" +
+                (project
+                    ? "  Restart OpenCode to load Jitera tools and project context.\n"
+                    : "  Run npx @jitera/connect init in your repo, then restart OpenCode for tools and project context.\n"));
+        }
+        else {
+            process.stdout.write(`\n  ${theme.dim("Optional:")} ${theme.accent("npx @jitera/connect init")} ` +
+                `${theme.dim("writes committable AGENTS.md instructions at a repo root")}\n`);
+        }
     }
     if (args.json) {
         process.stdout.write(`${JSON.stringify({

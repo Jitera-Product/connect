@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -176,6 +176,36 @@ test("login takes a deployment address and keeps it for later commands", async (
   assert.equal(session.automationUrl, server.url, "signs in against the named deployment");
   assert.equal(session.environment, server.url, "the address is what later commands reuse");
   await server.close();
+});
+
+test("login installs OpenCode tools and skills separately from the chat provider", async (t) => {
+  const server = await replayServer({
+    userKeyResponse: {
+      data: { createApiKey: { rawKey: "sk-connect-test", errors: null, apiKey: null } },
+    },
+  });
+  t.after(server.close);
+  const profile = mkdtempSync(join(tmpdir(), "jc-opencode-"));
+  const xdg = join(profile, "config");
+  const dir = join(xdg, "opencode");
+  mkdirSync(dir, { recursive: true });
+  const provider = '{"model":"custom/provider"}';
+  writeFileSync(join(dir, "opencode.jsonc"), provider);
+  const { code, stdout, stderr } = await runNode(LOGIN, {
+    args: ["--install", `--endpoint=${server.url}`],
+    cwd: profile,
+    env: { HOME: profile, XDG_CONFIG_HOME: xdg, PATH: "", JITERA_AUTOMATION_URL: "", JITERA_MCP_URL: "" },
+  });
+  assert.equal(code, 0, stderr);
+  assert.match(stdout, /OpenCode plugin and skills installed/);
+  assert.match(stdout, /connect init/);
+  assert.doesNotMatch(stdout + stderr, /sk-connect-test/);
+  assert.equal(readFileSync(join(dir, "opencode.jsonc"), "utf8"), provider);
+  assert.doesNotMatch(readFileSync(join(dir, "plugins", "jitera-connect.js"), "utf8"), /sk-connect-test/);
+  assert.match(readFileSync(join(dir, "skills", "jitera-context", "SKILL.md"), "utf8"), /Acme/);
+  const settings = join(dir, "jitera-connect", "connection.json");
+  assert.equal(statSync(settings).mode & 0o777, 0o600);
+  assert.equal(JSON.parse(readFileSync(settings, "utf8")).url, `${server.url}/mcp`);
 });
 
 test("a user-level login points at init for repo binding", async () => {

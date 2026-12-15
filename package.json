@@ -14,7 +14,8 @@
     "agent-skills",
     "claude-code",
     "codex",
-    "cursor"
+    "cursor",
+    "opencode"
   ],
   "engines": {
     "node": ">=20"
@@ -25,6 +26,7 @@
   },
   "files": [
     "dist/",
+    "opencode/",
     "skills/",
     "hooks/",
     "content/",
